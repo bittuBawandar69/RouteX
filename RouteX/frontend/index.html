@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RouteX — Smart Route Optimizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+<div class="noise"></div>
+
+<div class="app">
+
+    <aside class="sidebar">
+        <div class="logo">
+            <div class="logo-icon">RX</div>
+            <div>
+                <div class="logo-title">RouteX</div>
+                <div class="logo-sub">v3.0 · Real-World GPS</div>
+            </div>
+        </div>
+
+        <nav class="nav">
+            <a class="nav-item active" onclick="switchTab('dashboard')"><span class="nav-icon">◈</span> Dashboard</a>
+            <a class="nav-item" onclick="switchTab('presets')"><span class="nav-icon">◉</span> Local Presets</a>
+            <a class="nav-item" onclick="switchTab('history')"><span class="nav-icon">◎</span> History</a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="module-badge active-badge">● Module 1: Graph Input</div>
+            <div class="module-badge active-badge">● Module 2: Dijkstra Engine</div>
+            <div class="module-badge active-badge">● Module 3: Map Clicks</div>
+            <div class="module-badge active-badge">● Module 4: Live Earth API</div>
+            <div class="module-badge active-badge">● Module 5: GPS & Nav</div>
+        </div>
+    </aside>
+
+    <main>
+        <header class="topbar">
+            <div>
+                <h1>Smart Route Optimization</h1>
+                <p class="tagline">Local Networks · Global OpenStreetMap · Live GPS</p>
+            </div>
+            <div class="status-pill">
+                <span class="dot"></span> Earth Link Active
+            </div>
+        </header>
+
+        <div id="tab-dashboard" class="tab-content active">
+            <div class="grid">
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-icon">⬡</span>
+                        <h3>Configure Route</h3>
+                    </div>
+
+                    <div class="field-group" style="background: rgba(0,229,160,0.1); padding: 10px; border-radius: 8px; border: 1px solid rgba(0,229,160,0.3);">
+                        <label style="color: var(--accent); cursor: pointer; display: flex; align-items: center; gap: 8px;">
+                            <input type="checkbox" id="global-mode" onchange="toggleGlobalMode()" checked style="width: 16px; height: 16px; accent-color: var(--accent);">
+                            🌍 Enable Global Earth Mode (Search Any City/Place)
+                        </label>
+                    </div>
+
+                    <div id="local-graph-inputs" style="display: none;">
+                        <div class="preset-strip" style="margin-top: 10px;">
+                            <span class="preset-label">Local Quick Load:</span>
+                            <button class="chip" onclick="loadPreset('dehradun_main')">Dehradun</button>
+                            <button class="chip" onclick="loadPreset('dehradun_tourist')">Tourist</button>
+                        </div>
+
+                        <div class="field-group" style="margin-top: 10px;">
+                            <label>City Nodes <span class="hint">comma separated</span></label>
+                            <input id="nodes" placeholder="Clock Tower, ISBT...">
+                        </div>
+
+                        <div class="field-group" style="margin-top: 10px;">
+                            <label>Road Edges <span class="hint">From,To,Distance</span></label>
+                            <textarea id="edges" rows="5">Clock Tower,Paltan Bazaar,2
+Clock Tower,ISBT,3
+Paltan Bazaar,ISBT,2</textarea>
+                        </div>
+                    </div>
+
+                    <div class="row-2" style="margin-top: 10px;">
+                        <div class="field-group">
+                            <label style="display: flex; justify-content: space-between;">
+                                Origin
+                                <span id="btn-gps" style="cursor: pointer; color: var(--accent); font-family: var(--font-mono); font-size: 10px;" onclick="useCurrentLocation()">📍 Use GPS</span>
+                            </label>
+                            <input id="source" placeholder="E.g. eiffel tower" value="London">
+                        </div>
+                        <div class="field-group">
+                            <label>Destination</label>
+                            <input id="destination" placeholder="E.g. louvre museum" value="Paris">
+                        </div>
+                    </div>
+                    
+                    <div style="font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: -4px;">
+                        Hint: In Global Mode, you can click on the map to set points!
+                    </div>
+
+                    <div class="field-group" style="margin-top: 4px;" id="traffic-toggle-container">
+                        <label style="color: var(--warn); cursor: pointer; display: flex; align-items: center; gap: 8px;">
+                            <input type="checkbox" id="traffic-enabled" style="width: 16px; height: 16px; accent-color: var(--warn);">
+                            Simulate Live Traffic Delay
+                        </label>
+                    </div>
+
+                    <button class="btn-primary" onclick="findRoute()" style="margin-top: 10px;">
+                        <span id="btn-text">▶ Optimize Route</span>
+                        <span id="btn-loader" class="hidden">⟳ Searching Earth...</span>
+                    </button>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-icon">◈</span>
+                        <h3>Route Result</h3>
+                    </div>
+
+                    <div id="idle-state" class="idle-msg">
+                        <div class="idle-icon">◎</div>
+                        <p>Configure a graph or search global places to begin</p>
+                    </div>
+
+                    <div id="result-panel" class="hidden">
+                        <div class="stat-row">
+                            <div class="stat-box">
+                                <div class="stat-label">Total Distance</div>
+                                <div class="stat-value" id="stat-distance">—</div>
+                                <div class="stat-unit" id="stat-unit-label">km</div>
+                            </div>
+                            <div class="stat-box" id="stops-box" style="display: none;">
+                                <div class="stat-label">Stops</div>
+                                <div class="stat-value" id="stat-stops">—</div>
+                                <div class="stat-unit">nodes</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-label">Est. Time</div>
+                                <div class="stat-value" id="stat-time">—</div>
+                                <div class="stat-unit">mins</div>
+                            </div>
+                        </div>
+
+                        <div class="path-label" id="path-title">Optimal Path</div>
+                        <div id="pathVisual" class="path-visual"></div>
+
+                        <div id="map-container" style="height: 250px; width: 100%; border-radius: 12px; margin-top: 16px; border: 1px solid var(--border); z-index: 1;"></div>
+                        
+                        <div id="nav-container" style="display: none; margin-top: 16px;">
+                            <div class="path-label" style="margin-bottom: 8px; color: var(--accent);">Turn-by-Turn Directions</div>
+                            <div id="directions-list" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 8px; padding: 12px; max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;">
+                                </div>
+                        </div>
+
+                        <div class="algo-note" style="margin-top: 16px;" id="algo-note-text">
+                            Algorithm: OSRM Global Routing API
+                        </div>
+                    </div>
+
+                    <div id="error-panel" class="hidden error-panel">
+                        <div class="error-icon">⚠</div>
+                        <div id="error-msg">An error occurred.</div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div id="tab-presets" class="tab-content">
+             <div class="presets-grid">
+                <div class="preset-card" onclick="loadAndSwitch('dehradun_main')">
+                    <div class="preset-city">Dehradun City Roads</div>
+                    <div class="preset-nodes">Clock Tower · ISBT · Rajpur Road...</div>
+                    <div class="load-btn">Load Preset →</div>
+                </div>
+            </div>
+        </div>
+        <div id="tab-history" class="tab-content">
+            <div id="history-list" class="history-list"></div>
+        </div>
+
+    </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
